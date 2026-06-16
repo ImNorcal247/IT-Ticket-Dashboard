@@ -1,0 +1,13 @@
+Short description,Category,Priority,Assignment group,State,Opened,Closed
+Printer offline on 3rd floor,Hardware,4 - Low,Desktop Support,Closed,6/01/2026 09:15,6/01/2026 10:00
+VPN certificate expired for remote users,Network,2 - High,Network Ops,Closed,6/02/2026 07:30,6/02/2026 08:15
+Outlook crashing on launch for multiple users,Software,3 - Moderate,Desktop Support,Closed,6/03/2026 08:00,6/03/2026 09:30
+Database replication lag on reporting server,Database,2 - High,DBA Team,Closed,6/04/2026 22:10,6/05/2026 03:40
+Phishing email reported by finance team,Security,1 - Critical,Security Team,Closed,6/05/2026 13:45,6/05/2026 15:00
+Wireless dead zone in east conference room,Network,4 - Low,Network Ops,Closed,6/06/2026 10:00,6/07/2026 14:00
+Server disk showing predictive failure,Hardware,2 - High,Infrastructure,Closed,6/08/2026 06:00,6/08/2026 11:30
+,Network,3 - Moderate,Network Ops,Closed,6/09/2026 09:00,6/09/2026 09:45
+Account locked after password change,Access Management,4 - Low,Desktop Support,Closed,6/10/2026 08:20,6/10/2026 08:50
+Office internet outage - ISP confirmed issue,Network,1 - Critical,Network Ops,Closed,6/11/2026 07:00,6/11/2026 10:30
+PCI quarterly scan flagged outdated TLS config,Security,2 - High,Security Team,Closed,6/12/2026 09:00,6/14/2026 16:00
+Email distribution list not delivering,Email,3 - Moderate,Email Admin,Closed,6/13/2026 11:00,6/13/2026 12:15
