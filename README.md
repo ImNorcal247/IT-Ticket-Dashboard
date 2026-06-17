@@ -1,5 +1,5 @@
 # IT Ticket Consolidation Dashboard
-### Browser-based dashboard that consolidates IT ticket data from multiple systems, companies, or franchises into a single source of truth — with natural language Q&A powered by Claude
+### Browser-based dashboard that consolidates IT ticket data from multiple systems, companies, or franchises into a single source of truth — with natural language Q&A, transforming your questions into effective SQL queries. 
 
 ## The Problem
 
@@ -43,8 +43,11 @@ filtering, and a natural language Q&A layer.
 
 ## Screenshots
 
-*(Add a screenshot of the Dashboard tab and the Ask a Question tab here —
-drag and drop images directly into this file using GitHub's web editor)*
+<img width="2814" height="1446" alt="{8EA4A61A-C80F-4C8F-ABAA-53E0D61B5774}" src="https://github.com/user-attachments/assets/e4282967-be02-4eea-ae86-051bc8028704" />
+<img width="2817" height="1164" alt="{EFA6731D-E5CD-48CD-AF90-4ACE6BBB3BC4}" src="https://github.com/user-attachments/assets/b66dfe67-b802-48ce-a507-dd088e9e5e1c" />
+<img width="2788" height="1108" alt="{AAE9F870-AF98-44AF-83B5-E3A64CB8D26B}" src="https://github.com/user-attachments/assets/0d9106bb-8135-4170-bb2c-84c8e756df73" />
+<img width="2806" height="1474" alt="{B785614D-1A9E-4364-9B03-02E1570E15ED}" src="https://github.com/user-attachments/assets/c8b3aa99-8887-41b8-ac7e-1d2b6809d87c" />
+<img width="2607" height="979" alt="{EBCB8857-E399-4E76-8065-9CBC30DD43EB}" src="https://github.com/user-attachments/assets/dc242652-33d1-4333-b3a1-755b01c97131" />
 
 ---
 
