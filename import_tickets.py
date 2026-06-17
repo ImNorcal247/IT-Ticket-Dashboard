@@ -3,11 +3,16 @@ import_tickets.py
 Imports tickets from a CSV or Excel export (ServiceNow, Jira, Zendesk, etc.)
 into the it_tickets.db SQLite database used by text_to_sql.py.
 
+Every import is tagged with a --source label identifying which entity,
+business unit, or system the data came from. This is what enables
+consolidating ticket data from multiple acquired companies, franchises,
+or systems into a single dashboard.
+
 Usage:
-    python import_tickets.py your_export.csv
-    python import_tickets.py your_export.xlsx
-    python import_tickets.py your_export.csv --preview      (dry run, no DB writes)
-    python import_tickets.py your_export.csv --map priority="Sev"   (manual override)
+    python import_tickets.py your_export.csv --source "Acme Corp"
+    python import_tickets.py your_export.xlsx --source "West Region Franchise"
+    python import_tickets.py your_export.csv --source "Acme Corp" --preview
+    python import_tickets.py your_export.csv --source "Acme Corp" --map priority="Sev"
 """
 
 import pandas as pd
@@ -149,9 +154,10 @@ def parse_manual_overrides(override_args):
     return overrides
 
 
-def import_tickets(file_path, manual_overrides=None, preview=False):
+def import_tickets(file_path, source_entity, manual_overrides=None, preview=False):
     df = load_file(file_path)
     print(f"Loaded {len(df)} rows from {file_path}")
+    print(f"Source entity: {source_entity}")
     print(f"Source columns: {list(df.columns)}\n")
 
     mapping, unmapped = auto_map_columns(df)
@@ -193,6 +199,7 @@ def import_tickets(file_path, manual_overrides=None, preview=False):
             raw_resolved = row[mapping["resolved_date"]] if "resolved_date" in mapping else None
 
             record = {
+                "source_entity": source_entity,
                 "description": description,
                 "category": str(row[mapping["category"]]).strip() if "category" in mapping else "Other",
                 "priority": normalize_priority(row[mapping["priority"]]) if "priority" in mapping else "Medium",
@@ -238,6 +245,7 @@ def import_tickets(file_path, manual_overrides=None, preview=False):
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS tickets (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source_entity TEXT,
         description TEXT,
         category TEXT,
         priority TEXT,
@@ -251,24 +259,26 @@ def import_tickets(file_path, manual_overrides=None, preview=False):
 
     cursor.executemany("""
         INSERT INTO tickets
-        (description, category, priority, assigned_team, status, created_date, resolved_date, resolution_hours)
-        VALUES (:description, :category, :priority, :assigned_team, :status, :created_date, :resolved_date, :resolution_hours)
+        (source_entity, description, category, priority, assigned_team, status, created_date, resolved_date, resolution_hours)
+        VALUES (:source_entity, :description, :category, :priority, :assigned_team, :status, :created_date, :resolved_date, :resolution_hours)
     """, records)
 
     conn.commit()
     total = cursor.execute("SELECT COUNT(*) FROM tickets").fetchone()[0]
+    entities = cursor.execute("SELECT COUNT(DISTINCT source_entity) FROM tickets").fetchone()[0]
     conn.close()
 
     print(f"Imported {len(records)} tickets into {DB_FILE}")
-    print(f"Database now contains {total} total tickets.")
+    print(f"Database now contains {total} total tickets across {entities} source entities.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Import tickets from CSV/Excel into the SQL database")
     parser.add_argument("file", help="Path to the CSV or Excel export file")
+    parser.add_argument("--source", required=True, help='Name of the source entity, e.g. --source "Acme Corp" or --source "West Region Franchise"')
     parser.add_argument("--preview", action="store_true", help="Show what would be imported without writing to the database")
     parser.add_argument("--map", action="append", help='Manually map a field, e.g. --map priority="Sev Level"')
     args = parser.parse_args()
 
     overrides = parse_manual_overrides(args.map)
-    import_tickets(args.file, manual_overrides=overrides, preview=args.preview)
+    import_tickets(args.file, source_entity=args.source, manual_overrides=overrides, preview=args.preview)

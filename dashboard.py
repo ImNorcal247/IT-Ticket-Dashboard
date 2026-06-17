@@ -1,7 +1,7 @@
 """
 dashboard.py
 A browser-based dashboard for the IT ticket database - combines visual
-analytics with natural language Q&A.
+analytics with natural language Q&A powered by Claude.
 
 Usage:
     streamlit run dashboard.py
@@ -33,6 +33,7 @@ def get_schema_summary(df):
 Table: tickets
 Columns:
 - id (INTEGER): unique ticket ID
+- source_entity (TEXT): which company/franchise/system this ticket came from. Actual values: {sorted(df['source_entity'].dropna().unique().tolist())}
 - description (TEXT): brief description of the issue
 - category (TEXT): actual values: {sorted(df['category'].dropna().unique().tolist())}
 - priority (TEXT): actual values: {sorted(df['priority'].dropna().unique().tolist())}
@@ -104,8 +105,8 @@ Don't mention SQL or technical details. If results are empty, say so clearly."""
 # ── Load data once ─────────────────────────────────────────────
 df = load_tickets()
 
-st.title("🎫 IT Ticket Dashboard")
-st.caption(f"{len(df)} tickets loaded from {DB_FILE}")
+st.title("🎫 IT Ticket Consolidation Dashboard")
+st.caption(f"{len(df)} tickets loaded from {df['source_entity'].nunique() if 'source_entity' in df.columns else 0} source entities")
 
 # ── Team filter (sidebar) ──────────────────────────────────────
 # Filters the Dashboard tab only. The Ask a Question tab always
@@ -113,32 +114,54 @@ st.caption(f"{len(df)} tickets loaded from {DB_FILE}")
 # be answerable in a question like "which team has the most tickets".
 with st.sidebar:
     st.header("Filters")
-    team_options = ["All Teams"] + sorted(df["assigned_team"].dropna().unique().tolist())
+
+    entity_options = ["All Entities"] + sorted(df["source_entity"].dropna().unique().tolist())
+    selected_entity = st.selectbox("Source Entity", entity_options)
+
+    # Team list narrows to whichever entity is selected, since team names
+    # can repeat or differ across entities
+    entity_scoped_df = df if selected_entity == "All Entities" else df[df["source_entity"] == selected_entity]
+    team_options = ["All Teams"] + sorted(entity_scoped_df["assigned_team"].dropna().unique().tolist())
     selected_team = st.selectbox("Assigned Team", team_options)
 
-if selected_team == "All Teams":
-    filtered_df = df
-else:
-    filtered_df = df[df["assigned_team"] == selected_team]
+filtered_df = df
+if selected_entity != "All Entities":
+    filtered_df = filtered_df[filtered_df["source_entity"] == selected_entity]
+if selected_team != "All Teams":
+    filtered_df = filtered_df[filtered_df["assigned_team"] == selected_team]
 
 tab1, tab2 = st.tabs(["📊 Dashboard", "💬 Ask a Question"])
 
 # ── TAB 1: Dashboard ──────────────────────────────────────────
 with tab1:
+    filter_notes = []
+    if selected_entity != "All Entities":
+        filter_notes.append(f"entity **{selected_entity}**")
     if selected_team != "All Teams":
-        st.caption(f"Showing {len(filtered_df)} tickets for **{selected_team}**")
+        filter_notes.append(f"team **{selected_team}**")
+    if filter_notes:
+        st.caption(f"Showing {len(filtered_df)} tickets for " + " and ".join(filter_notes))
 
     if filtered_df.empty:
         st.warning("No tickets found for this filter.")
     else:
-        col1, col2, col3, col4 = st.columns(4)
+        col1, col2, col3, col4, col5 = st.columns(5)
         col1.metric("Total Tickets", len(filtered_df))
-        col2.metric("Open / In Progress", len(filtered_df[filtered_df["status"].isin(["Open", "In Progress"])]))
-        col3.metric("Critical Priority", len(filtered_df[filtered_df["priority"] == "Critical"]))
+        col2.metric("Source Entities", filtered_df["source_entity"].nunique())
+        col3.metric("Open / In Progress", len(filtered_df[filtered_df["status"].isin(["Open", "In Progress"])]))
+        col4.metric("Critical Priority", len(filtered_df[filtered_df["priority"] == "Critical"]))
         avg_res = filtered_df["resolution_hours"].dropna().mean()
-        col4.metric("Avg Resolution (hrs)", f"{avg_res:.1f}" if pd.notna(avg_res) else "N/A")
+        col5.metric("Avg Resolution (hrs)", f"{avg_res:.1f}" if pd.notna(avg_res) else "N/A")
 
         st.divider()
+
+        if selected_entity == "All Entities" and filtered_df["source_entity"].nunique() > 1:
+            st.subheader("Tickets by Source Entity")
+            entity_counts = filtered_df["source_entity"].value_counts()
+            fig = px.bar(x=entity_counts.index, y=entity_counts.values,
+                         labels={"x": "Source Entity", "y": "Ticket Count"})
+            st.plotly_chart(fig, use_container_width=True)
+            st.divider()
 
         row1_col1, row1_col2 = st.columns(2)
 

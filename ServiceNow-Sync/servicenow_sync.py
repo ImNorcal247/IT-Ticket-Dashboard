@@ -30,6 +30,12 @@ BASE_URL = "http://127.0.0.1:5000"
 USERNAME = "admin"
 PASSWORD = "mockpass123"
 
+# Name of the entity this ServiceNow instance represents. If you're
+# consolidating data from multiple acquired companies or franchises,
+# each one should run its own copy of this script with its own
+# SOURCE_ENTITY name (and likely its own BASE_URL/credentials).
+SOURCE_ENTITY = "Acme Corp HQ (ServiceNow)"
+
 DB_FILE = "it_tickets.db"
 SYNC_STATE_FILE = "last_sync.txt"
 
@@ -107,6 +113,7 @@ def fetch_all_incidents(since=None):
 def normalize_incident(raw):
     return {
         "sys_id": raw["sys_id"],
+        "source_entity": SOURCE_ENTITY,
         "description": raw.get("short_description", "").strip() or "No description provided",
         "category": str(raw.get("category", "other")).strip().title(),
         "priority": SERVICENOW_PRIORITY_MAP.get(str(raw.get("priority")), "Medium"),
@@ -139,6 +146,7 @@ def upsert_tickets(records):
     CREATE TABLE IF NOT EXISTS tickets (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         sys_id TEXT UNIQUE,
+        source_entity TEXT,
         description TEXT,
         category TEXT,
         priority TEXT,
@@ -160,8 +168,8 @@ def upsert_tickets(records):
         if existing:
             cursor.execute("""
                 UPDATE tickets SET
-                    description=:description, category=:category, priority=:priority,
-                    assigned_team=:assigned_team, status=:status,
+                    source_entity=:source_entity, description=:description, category=:category,
+                    priority=:priority, assigned_team=:assigned_team, status=:status,
                     created_date=:created_date, resolved_date=:resolved_date,
                     resolution_hours=:resolution_hours
                 WHERE sys_id=:sys_id
@@ -170,9 +178,9 @@ def upsert_tickets(records):
         else:
             cursor.execute("""
                 INSERT INTO tickets
-                (sys_id, description, category, priority, assigned_team, status,
+                (sys_id, source_entity, description, category, priority, assigned_team, status,
                  created_date, resolved_date, resolution_hours)
-                VALUES (:sys_id, :description, :category, :priority, :assigned_team,
+                VALUES (:sys_id, :source_entity, :description, :category, :priority, :assigned_team,
                         :status, :created_date, :resolved_date, :resolution_hours)
             """, record)
             inserted += 1
