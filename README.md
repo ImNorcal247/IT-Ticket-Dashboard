@@ -1,54 +1,82 @@
-# IT Ticket Dashboard
-### Browser-based analytics dashboard with natural language Q&A. Turning your questions into effective SQL queries & results. 
+# IT Ticket Consolidation Dashboard
+### Browser-based dashboard that consolidates IT ticket data from multiple systems, companies, or franchises into a single source of truth — with natural language Q&A powered by Claude
 
-A Streamlit web application that turns raw IT ticket data into a visual
-dashboard — charts, metrics, filters — combined with a natural language
-interface that lets anyone ask questions about the data in plain English.
+## The Problem
+
+When a company acquires another business, or operates independent
+franchises or properties, IT ticketing data almost never lives in one
+system. One entity runs ServiceNow, another runs Jira, a recently
+acquired franchise is still tracking tickets in a spreadsheet.
+Leadership wants one view of operational health across all of it, and
+getting there usually means months of manual reconciliation — different
+systems use different labels for the same thing ("Resolved" vs.
+"Closed", "P2" vs. "High"), different team names, different export
+formats.
+
+This tool solves that. It ingests ticket data from any source — CSV/Excel
+exports, or a live ServiceNow API sync — normalizes it into one
+consistent schema, tags every ticket with which entity it came from,
+and surfaces the consolidated result in a dashboard with charts,
+filtering, and a natural language Q&A layer.
 
 ---
 
 ## What It Does
 
 **📊 Dashboard Tab**
-- Live metrics: total tickets, open/in-progress count, critical priority count, average resolution time
+- Live metrics: total tickets, source entity count, open/in-progress count, critical priority count, average resolution time
+- Tickets by source entity (bar chart) — see ticket volume across every consolidated company/franchise/system at a glance
 - Tickets by priority (bar chart)
 - Tickets by category (donut chart)
 - Ticket volume over time (line chart)
 - Average resolution time by team (horizontal bar chart)
-- Filterable by assigned team — narrow the entire view to a single team's data
+- Filterable by **source entity** and **assigned team** — the team list automatically narrows to whichever entity is selected, so you're never shown team names that belong to a different company
 - Raw data table for drilling into specifics
 
 **💬 Ask a Question Tab**
 - Natural language → SQL → grounded answer, powered by Claude
+- Schema-aware: Claude knows which entities, teams, categories, and statuses actually exist in your data, so questions like *"which entity has the most open critical tickets"* work correctly
 - Built-in safety: only SELECT queries are ever executed, validated at two layers
 - Shows the generated SQL and raw results on request, for transparency
 
 ---
 
 ## Screenshots
-<img width="2866" height="1475" alt="{A2EE442F-9E86-4DD5-BEC5-2020A62CCC98}" src="https://github.com/user-attachments/assets/c93141fd-402c-49ac-bc6c-1a8d8430e19e" />
-<img width="2865" height="1477" alt="{5BC41DDF-B990-4532-8F94-6425191F0FB4}" src="https://github.com/user-attachments/assets/a2135ca2-fe81-4cb3-90e2-78ea95e253f3" />
-<img width="2578" height="962" alt="{4F45B678-5795-4762-88E0-80B859299409}" src="https://github.com/user-attachments/assets/49f1223b-2345-4764-a9a3-1b31533eefb6" />
+
+*(Add a screenshot of the Dashboard tab and the Ask a Question tab here —
+drag and drop images directly into this file using GitHub's web editor)*
 
 ---
 
 ## Architecture
-SQLite ticket database
 
-│
+This repo contains the full pipeline: data ingestion (CSV/Excel import
+and ServiceNow sync), normalization, storage, and the dashboard itself.
 
-▼
+```
+Multiple ticket sources
+   ├── CSV/Excel export (any system)  ──┐
+   └── Live ServiceNow API sync       ──┤
+                                          ▼
+                          Normalization layer
+                 (column mapping, priority/status
+                  synonyms, source_entity tagging)
+                                          │
+                                          ▼
+                          Single SQLite database
+                                          │
+                                          ▼
+                    Streamlit app (runs locally, opens in browser)
+                       ├── Dashboard tab → charts filtered by entity/team
+                       └── Ask a Question tab → Claude generates SQL →
+                           safety check → execute → Claude interprets results
+```
 
-Streamlit app (runs locally, opens in browser)
-
-├── Dashboard tab → pandas + Plotly charts, filtered by sidebar selection
-
-└── Ask a Question tab → Claude generates SQL → safety check → execute → Claude interprets results
-
-The Q&A engine uses a dynamic schema — it queries the database for the
-actual values present (teams, categories, statuses) rather than relying
-on a hardcoded list, so it stays accurate even as the underlying data
-changes.
+The normalization layer is the actual hard problem in any consolidation
+effort. Two systems might call the same priority level "P2," "High," or
+"2" — this pipeline maps all of them to one canonical value before the
+data ever reaches the dashboard, so by the time anyone is looking at a
+chart or asking a question, the data is trustworthy.
 
 ---
 
@@ -59,6 +87,23 @@ changes.
 - [Plotly](https://plotly.com/python/) for interactive charts
 - [Anthropic Claude API](https://www.anthropic.com) (claude-haiku) for natural language to SQL
 - pandas + SQLite for data handling
+- [requests](https://requests.readthedocs.io/) for the ServiceNow API sync
+
+---
+
+## Project Structure
+
+```
+it-ticket-dashboard/
+├── dashboard.py              # Main Streamlit app
+├── setup_sample_data.py      # Generates demo data (3 simulated entities)
+├── import_tickets.py         # CSV/Excel import with --source tagging
+├── text_to_sql.py            # CLI version of the Q&A engine (standalone)
+├── ServiceNow-Sync/
+│   ├── servicenow_sync.py    # Live ServiceNow API sync
+│   └── mock_servicenow.py    # Local mock API for testing without real credentials
+└── README.md
+```
 
 ---
 
@@ -77,48 +122,96 @@ Download from **https://www.python.org/downloads/**
 3. Copy the key (starts with `sk-ant-`)
 
 ### Step 3 — Clone the Repository
-git clone https://github.com/ImNorcal247/it-ticket-dashboard.git
 
+```
+git clone https://github.com/ImNorcal247/it-ticket-dashboard.git
 cd it-ticket-dashboard
+```
 
 ### Step 4 — Install Dependencies
-pip install streamlit plotly pandas anthropic
+
+```
+pip install streamlit plotly pandas anthropic requests
+```
 
 ### Step 5 — Set Your API Key
 
 **Windows (PowerShell) — permanent:**
+```
+[System.Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY","your-key-here","User")
+```
 Close and reopen PowerShell after running this.
 
 **Mac/Linux:**
+```
 export ANTHROPIC_API_KEY="your-key-here"
+```
 Add to `~/.bashrc` or `~/.zshrc` to make permanent.
 
 ### Step 6 — Generate Sample Data
-python setup_sample_data.py
 
-This creates 120 realistic sample tickets so the dashboard has data to
-visualize immediately. Replace `it_tickets.db` with real ticket data
-(see the companion [import_tickets.py](https://github.com/ImNorcal247/text-to-sql)
-script) to use it with your own data.
+```
+python setup_sample_data.py
+```
+
+This creates 120 sample tickets simulating a real consolidation
+scenario — a parent company plus two acquired/franchise entities, each
+with different team names, so you can see the filtering and breakdown
+chart working immediately.
 
 ### Step 7 — Run the App
+
+```
 streamlit run dashboard.py
+```
 
 The app opens automatically in your browser at `http://localhost:8501`.
 
 ---
 
+## Connecting Real Data
+
+### From a CSV or Excel export
+
+Use [`import_tickets.py`](./import_tickets.py) in this repo. Every
+import requires a `--source` flag identifying which entity the data
+belongs to:
+
+```
+python import_tickets.py acme_export.csv --source "Acme Corp HQ"
+python import_tickets.py franchise_export.xlsx --source "West Region Franchise"
+```
+
+The script auto-detects common column names across ticketing systems
+(ServiceNow, Jira, Zendesk) and normalizes priority/status values to a
+consistent schema. Use `--preview` to see what would be imported
+without writing to the database, and `--map field="ColumnName"` to
+manually map any column that isn't auto-detected.
+
+### From a live ServiceNow instance
+
+Use [`ServiceNow-Sync/servicenow_sync.py`](./ServiceNow-Sync/servicenow_sync.py)
+in this repo. Set the `SOURCE_ENTITY`, `BASE_URL`, and credentials at
+the top of the file, then run:
+
+```
+python servicenow_sync.py              # incremental sync
+python servicenow_sync.py --full        # full resync
+```
+
+If consolidating from multiple live ServiceNow instances (e.g. an
+acquired company still on its own instance), run a separate copy of
+this script per instance, each with its own `SOURCE_ENTITY` and
+connection settings, all writing into the same shared database.
+
+A [`mock_servicenow.py`](./ServiceNow-Sync/mock_servicenow.py) is
+included for testing the sync logic locally without needing real
+ServiceNow credentials — it simulates the same API shape, auth
+pattern, and incremental sync behavior as a real instance.
+
+---
+
 ## Customization
-
-### Connecting Real Data
-
-Replace the contents of `it_tickets.db` with real ticket data using
-the same schema (`description`, `category`, `priority`, `assigned_team`,
-`status`, `created_date`, `resolved_date`, `resolution_hours`). Tools
-to populate this from CSV/Excel exports or a live ServiceNow sync are
-available in companion repos:
-- [it-incident-classifier](https://github.com/ImNorcal247/it-incident-classifier)
-- [it-policy-qa-bot](https://github.com/ImNorcal247/it-policy-qa-bot)
 
 ### Changing the Model
 
@@ -130,18 +223,19 @@ Swap to `claude-sonnet-4-6` for more nuanced interpretation of complex questions
 
 ### Adding More Filters
 
-The sidebar filter pattern (see `selected_team` in `dashboard.py`) can
-be extended with additional `st.selectbox` or `st.multiselect` widgets
-for category, priority, or date range filtering.
+The sidebar filter pattern (`selected_entity`, `selected_team` in
+`dashboard.py`) can be extended with additional `st.selectbox` or
+`st.multiselect` widgets for category, priority, or date range filtering.
 
 ---
 
 ## About
 
 Built as part of a structured 30-day AI Engineering learning plan,
-applying enterprise IT operations experience to practical dashboard
-and natural-language-interface design. Demonstrates Streamlit
-application development, data visualization, dynamic schema-aware
-text-to-SQL, and defense-in-depth query safety.
+applying enterprise IT operations experience to a real consolidation
+problem — unifying fragmented ticketing data across multiple systems,
+companies, or franchises into one trustworthy view. Demonstrates data
+normalization design, Streamlit application development, REST API
+integration with incremental sync, and dynamic schema-aware text-to-SQL.
 
 **Author:** Nick Waller — [LinkedIn](https://linkedin.com/in/nickpwaller)
